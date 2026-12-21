@@ -1611,8 +1611,9 @@ function freeWindowEnd(free, now = new Date()){
   return end;
 }
 // Default schedule, used until free times are changed in the settings:
-// Mon, Tue, Wed, Fri 7:00–7:30 AM; Thu 7:50–8:30 AM.
-const FREE_DEFAULT = [{days:[1,2,3,5], from:'07:00', to:'07:30'}, {days:[4], from:'07:50', to:'08:30'}];
+// Mon, Tue, Wed, Fri 7:00–7:30 AM; Thu 7:50–8:30 AM; every weekday 6:15–7:00 PM.
+const FREE_DEFAULT = [{days:[1,2,3,5], from:'07:00', to:'07:30'}, {days:[4], from:'07:50', to:'08:30'},
+                      {days:[1,2,3,4,5], from:'18:15', to:'19:00'}];
 const freeList = cfg => cfg && Array.isArray(cfg.free) ? cfg.free : FREE_DEFAULT;
 function freeWindowLabel(w){
   const d = [...w.days].sort((a,b)=>a-b), k = d.join('');
