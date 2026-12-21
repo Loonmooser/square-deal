@@ -1,9 +1,9 @@
 // Square Deal service worker: lets the game open and play with no connection.
 // Online, it always fetches the newest files (so updates show up right away)
 // and keeps a copy; offline, it serves that copy.
-const CACHE = 'square-deal-v1';
+const CACHE = 'square-deal-v2';
 const SHELL = [
-  './', './index.html', './controller.html', './firebase-config.js', './manifest.webmanifest',
+  './', './index.html', './unlock.html', './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 

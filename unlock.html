@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SD Unlock">
+<meta name="theme-color" content="#0d3852">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<title>Square Deal unlock codes</title>
+<style>
+  :root{
+    --round:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Nunito","Varela Round",system-ui,sans-serif;
+    --text:#eef7f8; --body:#cfe0e6; --muted:#8fa9b8; --fg:215,241,238; --accent:#7fd1cf; --gold:#e8cf98; --alert:#ffb59c;
+    --card:rgba(18,62,86,.9);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+  html{background:#061a2b}
+  body{margin:0;min-height:100vh;color:var(--text);font:16px/1.5 var(--round);
+    background:radial-gradient(ellipse 120% 40% at 50% -5%, rgba(120,200,210,.28), transparent 70%),linear-gradient(180deg,#14506a 0%,#0d3852 30%,#09263d 62%,#061a2b 100%) fixed;
+    padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 28px)}
+  main{max-width:520px;margin:0 auto}
+  h1{font-size:30px;line-height:1.1;margin:4px 0 4px;font-weight:800}
+  .lead{color:var(--body);margin:0 0 18px}
+  .card{background:var(--card);border:1px solid rgba(var(--fg),.16);border-radius:20px;padding:18px 16px;margin-bottom:14px;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+  h2{font-size:20px;line-height:1.2;margin:0 0 8px;font-weight:800}
+  label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:12px 0 4px}
+  input{width:100%;font:700 18px var(--round);padding:12px 14px;border-radius:14px;border:0;outline:0;color:var(--text);
+    background:rgba(var(--fg),.08);box-shadow:inset 0 0 0 1px rgba(var(--fg),.22)}
+  input:focus,button:focus-visible{box-shadow:inset 0 0 0 2px var(--accent);outline:0}
+  button{appearance:none;border:0;cursor:pointer;font:800 16px var(--round);border-radius:14px;padding:12px 14px;min-height:46px;
+    background:rgba(var(--fg),.1);box-shadow:inset 0 0 0 1px rgba(var(--fg),.22);color:rgb(var(--fg))}
+  button.primary{background:linear-gradient(180deg,#8fdcd6,#5bb3b4);color:#06263a;box-shadow:0 3px 0 #3d8a8f}
+  button.on{background:rgba(127,209,207,.22);box-shadow:inset 0 0 0 2px var(--accent);color:#fff}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .row > *{flex:1 1 auto}
+  .muted{color:var(--muted);font-size:14px}
+  .err{color:var(--alert);font-size:14px;min-height:1.2em;margin:8px 0 0}
+  .code{font:800 54px/1.1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em;text-align:center;color:var(--gold);margin:14px 0 4px;
+    user-select:all;-webkit-user-select:all}
+  .center{text-align:center}
+  .linkbtn{background:none;box-shadow:none;color:var(--muted);font-size:14px;text-decoration:underline;min-height:0;padding:8px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+  <h1>Unlock codes</h1>
+  <p class="lead">Approve more Square Deal time on another phone.</p>
+
+  <section id="pinCard" class="card hidden">
+    <h2>Enter the parent PIN</h2>
+    <p class="muted" style="margin:0">Use the same PIN you set in Square Deal's screen time settings on the other phone. It's remembered on this phone only.</p>
+    <form id="pinForm" novalidate>
+      <label for="pin">Parent PIN</label>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="12">
+      <div class="row"><button class="primary" type="submit">Save PIN</button></div>
+      <p class="err" id="pinErr"></p>
+    </form>
+  </section>
+
+  <section id="reqCard" class="card hidden">
+    <h2 id="reqTitle"></h2>
+    <p class="muted" style="margin:0">Pick how much time to give, then text the code back.</p>
+    <div class="row" id="minRow"></div>
+    <div class="code" id="code">······</div>
+    <p class="muted center" style="margin:0" id="codeNote"></p>
+    <div class="row"><button class="primary" id="copyBtn" type="button">Copy code</button></div>
+  </section>
+
+  <section id="manualCard" class="card hidden">
+    <h2>Make a code by hand</h2>
+    <p class="muted" style="margin:0">If a request didn't come with a link, use the 4-digit request number from the text.</p>
+    <form id="manualForm" novalidate>
+      <label for="reqNum">Request number</label>
+      <input id="reqNum" inputmode="numeric" maxlength="4" autocomplete="off">
+      <div class="row"><button class="primary" type="submit">Show code</button></div>
+      <p class="err" id="manualErr"></p>
+    </form>
+  </section>
+
+  <p class="center hidden" id="forgetRow"><button class="linkbtn" id="forgetBtn" type="button">Forget the PIN on this phone</button></p>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle('hidden', !on);
+const KEY = 'squaredeal.parent.v1';
+const MINUTES = [15, 30, 60, 120];
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e){ return {}; } };
+const store = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch(e){} };
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
+
+// Must match the game (index.html) exactly.
+async function sha256hex(text){
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+const pinKey = pin => sha256hex('square-deal|key|'+pin);
+async function unlockCode(key, day, req, min){
+  const h = await sha256hex(key+'|'+day+'|'+req+'|'+min);
+  return String(parseInt(h.slice(0,8),16) % 1000000).padStart(6,'0');
+}
+
+let saved = load(), req = null, mins = 15;
+
+function readRequest(){
+  const p = new URLSearchParams(location.hash.slice(1));
+  const r = p.get('r'), m = +p.get('m'), d = p.get('d');
+  req = /^\d{4}$/.test(r || '') ? {r, d: /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : today()} : null;
+  if (req && m > 0) mins = m;
+}
+async function showCode(){
+  if (!req || !saved.key) return;
+  $('reqTitle').textContent = `Request ${req.r}: ${mins} more minutes`;
+  $('minRow').innerHTML = [...new Set([...MINUTES, mins])].sort((a,b)=>a-b)
+    .map(m => `<button type="button" data-min="${m}" class="${m === mins ? 'on' : ''}">+${m}</button>`).join('');
+  $('code').textContent = (await unlockCode(saved.key, req.d, req.r, mins)).replace(/(\d{3})(\d{3})/, '$1 $2');
+  $('codeNote').textContent = req.d === today() ? 'Works today only, for this request.' : `For ${req.d} only, for this request.`;
+}
+function render(){
+  const hasPin = !!saved.key;
+  show('pinCard', !hasPin);
+  show('reqCard', hasPin && !!req);
+  show('manualCard', hasPin);
+  show('forgetRow', hasPin);
+  showCode();
+}
+
+$('pinForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const pin = $('pin').value;
+  if (!/^\d{4,12}$/.test(pin)){ $('pinErr').textContent = 'The PIN is at least 4 digits.'; return; }
+  saved = {key: await pinKey(pin)}; store(saved); $('pin').value = ''; $('pinErr').textContent = '';
+  render();
+});
+$('minRow').addEventListener('click', e => {
+  const b = e.target.closest('[data-min]'); if (!b) return;
+  mins = +b.dataset.min; showCode();
+});
+$('copyBtn').addEventListener('click', () => {
+  const code = $('code').textContent.replace(/\D/g, '');
+  if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => { $('copyBtn').textContent = 'Copied'; setTimeout(() => $('copyBtn').textContent = 'Copy code', 1500); }, () => {});
+});
+$('manualForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const r = $('reqNum').value.replace(/\D/g, '');
+  if (r.length !== 4){ $('manualErr').textContent = 'Request numbers are 4 digits.'; return; }
+  $('manualErr').textContent = '';
+  req = {r, d: today()}; render();
+  $('reqCard').scrollIntoView({behavior:'smooth', block:'start'});
+});
+$('forgetBtn').addEventListener('click', () => { saved = {}; store(saved); render(); });
+window.addEventListener('hashchange', () => { readRequest(); render(); });
+
+readRequest(); render();
+}
+</script>
+</body>
+</html>
