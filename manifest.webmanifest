@@ -1,0 +1,16 @@
+{
+  "name": "Square Deal",
+  "short_name": "Square Deal",
+  "description": "A calm, fair block puzzle with no ads or tricks.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#061a2b",
+  "theme_color": "#0d3852",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

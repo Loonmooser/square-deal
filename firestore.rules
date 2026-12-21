@@ -1,0 +1,32 @@
+rules_version = '2';
+// Square Deal screen time.
+// One document per linked phone: devices/{code}. The code is a random
+// 12-character id that only the controller and that phone know.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /devices/{code} {
+      // The game reads its own document by code; nobody can list all of them
+      // except the signed-in controller who owns them.
+      allow get: if true;
+      allow list: if request.auth != null && resource.data.owner == request.auth.uid;
+
+      // Only a signed-in controller can add a phone, and it becomes the owner.
+      allow create: if request.auth != null
+                    && request.resource.data.owner == request.auth.uid
+                    && code.size() == 12;
+
+      // The owner can change anything except who owns it.
+      // The game itself may only report time played today, the date and last seen.
+      allow update: if (request.auth != null
+                        && resource.data.owner == request.auth.uid
+                        && request.resource.data.owner == resource.data.owner)
+                    || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedMs', 'day', 'lastSeen'])
+                        && request.resource.data.usedMs is int
+                        && request.resource.data.usedMs >= 0
+                        && request.resource.data.day is string
+                        && request.resource.data.day.size() == 10);
+
+      allow delete: if request.auth != null && resource.data.owner == request.auth.uid;
+    }
+  }
+}
