@@ -43,6 +43,10 @@
   .center{text-align:center}
   .linkbtn{background:none;box-shadow:none;color:var(--muted);font-size:14px;text-decoration:underline;min-height:0;padding:8px}
   .hidden{display:none}
+  .seg{display:flex;gap:6px;margin-top:12px;background:rgba(var(--fg),.06);padding:4px;border-radius:16px}
+  .seg button{flex:1;min-height:42px;font-size:15px;box-shadow:none;background:none}
+  .seg button.on{background:rgba(127,209,207,.22);box-shadow:inset 0 0 0 2px var(--accent)}
+  input[type=time]{color-scheme:dark}
 </style>
 </head>
 <body>
@@ -63,8 +67,23 @@
 
   <section id="reqCard" class="card hidden">
     <h2 id="reqTitle"></h2>
-    <p class="muted" style="margin:0">Pick how much time to give, then text the code back.</p>
-    <div class="row" id="minRow"></div>
+    <p class="muted" style="margin:0">Choose what to give, then text the code back.</p>
+    <div class="seg" role="tablist">
+      <button type="button" id="modeMin" class="on">Extra play time</button>
+      <button type="button" id="modeUntil">Open until a time</button>
+    </div>
+    <div id="minPane">
+      <div class="row" id="minRow"></div>
+      <p class="muted" style="margin:8px 0 0">Minutes of play they can use any time today.</p>
+    </div>
+    <div id="untilPane" class="hidden">
+      <div class="row">
+        <input id="untilTime" type="time" step="900" aria-label="Open until">
+        <button type="button" id="midnightBtn">Midnight</button>
+      </div>
+      <p class="muted" style="margin:8px 0 0">The game stays open until this time, however much they play (15-minute steps). After that it locks again unless they still have play time left.</p>
+      <p class="err" id="untilErr"></p>
+    </div>
     <div class="code" id="code">······</div>
     <p class="muted center" style="margin:0" id="codeNote"></p>
     <div class="row"><button class="primary" id="copyBtn" type="button">Copy code</button></div>
@@ -105,7 +124,22 @@ async function unlockCode(key, day, req, min){
   return String(parseInt(h.slice(0,8),16) % 1000000).padStart(6,'0');
 }
 
-let saved = load(), req = null, mins = 15;
+let saved = load(), req = null, mins = 15, mode = 'min', until = '';
+const pad = n => String(n).padStart(2,'0');
+function clockLabel(hhmm){
+  if (hhmm === '24:00') return 'midnight';
+  const [h,m] = hhmm.split(':').map(Number);
+  return new Date(2000,0,1,h,m).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+}
+// Round a chosen time up to the next 15 minutes (24:00 = midnight).
+function snap(hhmm){
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm || ''); if (!m) return '';
+  let t = Math.ceil((+m[1]*60 + +m[2]) / 15) * 15; if (t > 1440) t = 1440;
+  return pad(Math.floor(t/60)) + ':' + pad(t%60);
+}
+function defaultUntil(){
+  const d = new Date(); return snap(pad(Math.min(23, d.getHours()+1)) + ':' + pad(d.getMinutes()));
+}
 
 function readRequest(){
   const p = new URLSearchParams(location.hash.slice(1));
@@ -115,6 +149,21 @@ function readRequest(){
 }
 async function showCode(){
   if (!req || !saved.key) return;
+  $('modeMin').classList.toggle('on', mode === 'min'); $('modeUntil').classList.toggle('on', mode === 'until');
+  show('minPane', mode === 'min'); show('untilPane', mode === 'until');
+  if (mode === 'until'){
+    if (!until) until = defaultUntil();
+    if (until !== '24:00') $('untilTime').value = until;
+    $('midnightBtn').classList.toggle('on', until === '24:00');
+    const [h,m] = until.split(':').map(Number), [y,mo,d] = req.d.split('-').map(Number);
+    const late = new Date(y, mo-1, d, h, m).getTime() <= Date.now();
+    $('untilErr').textContent = late ? 'That time has already passed. Pick a later one.' : '';
+    $('reqTitle').textContent = `Request ${req.r}: open until ${clockLabel(until)}`;
+    $('code').textContent = late ? '······' :
+      (await unlockCode(saved.key, req.d, req.r, 'u' + until.replace(':',''))).replace(/(\d{3})(\d{3})/, '$1 $2');
+    $('codeNote').textContent = req.d === today() ? 'Works today only, for this request.' : `For ${req.d} only, for this request.`;
+    return;
+  }
   $('reqTitle').textContent = `Request ${req.r}: ${mins} more minutes`;
   $('minRow').innerHTML = [...new Set([...MINUTES, mins])].sort((a,b)=>a-b)
     .map(m => `<button type="button" data-min="${m}" class="${m === mins ? 'on' : ''}">+${m}</button>`).join('');
@@ -137,6 +186,10 @@ $('pinForm').addEventListener('submit', async e => {
   saved = {key: await pinKey(pin)}; store(saved); $('pin').value = ''; $('pinErr').textContent = '';
   render();
 });
+$('modeMin').addEventListener('click', () => { mode = 'min'; showCode(); });
+$('modeUntil').addEventListener('click', () => { mode = 'until'; showCode(); });
+$('untilTime').addEventListener('change', () => { const v = snap($('untilTime').value); if (v){ until = v; showCode(); } });
+$('midnightBtn').addEventListener('click', () => { until = '24:00'; showCode(); });
 $('minRow').addEventListener('click', e => {
   const b = e.target.closest('[data-min]'); if (!b) return;
   mins = +b.dataset.min; showCode();

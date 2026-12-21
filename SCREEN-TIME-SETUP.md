@@ -8,8 +8,11 @@ Square Deal can limit how long it's played each day on a phone. When time runs o
 - When the daily limit is reached, the board locks right away and the game is saved.
 - The lock screen offers **+15**, **+30** or **+60 min**. Tapping one opens Messages with a request already written to the parent's number, including a 4-digit request number and a link.
 - On the parent's phone, tapping the link opens the **unlock page** (`unlock.html`), which shows a 6-digit code for that request. The parent can change the amount there before sending the code.
-- The player types the code on the lock screen, and that much time is added for today.
-- A parent who has the phone in hand can also tap **Parent here? Unlock with PIN** and add time with the PIN.
+- On the unlock page you choose either:
+  - **Extra play time:** minutes of play they can use any time today (a balance, counted only while the game is open), or
+  - **Open until a time:** the game stays open until a clock time you pick (15-minute steps, up to midnight), however much they play. After that it locks again unless they still have play time left.
+- The player types the code on the lock screen.
+- A parent who has the phone in hand can also tap **Parent here? Unlock with PIN** and add minutes, or pick a time with **Open until**.
 
 Both phones work out the same code from the parent PIN, the date, the request number and the minutes. A code only works on that phone, for that request, on that day.
 
@@ -28,4 +31,4 @@ If you change the PIN on the game phone, enter the new one on the unlock page to
 
 ## Limits
 
-This is a speed bump, not a vault. Someone who clears Safari's website data, deletes and reinstalls the home-screen app, or changes the phone's date can get around it. Five wrong codes or PINs in a row lock the entry box for 10 minutes, which makes guessing slow. For a limit that can't be dodged, use Apple's Screen Time with Family Sharing as well.
+This is a speed bump, not a vault. Someone who clears Safari's website data, deletes and reinstalls the home-screen app, or changes the phone's date can get around it. Five wrong codes or PINs in a row lock the entry box for 10 minutes, then 20, 40 and so on, which makes guessing impractical. For a limit that can't be dodged, use Apple's Screen Time with Family Sharing as well.

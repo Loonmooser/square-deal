@@ -150,6 +150,7 @@
     background:rgba(var(--fg),.08);box-shadow:inset 0 0 0 1px rgba(var(--fg),.25);color:var(--text);-webkit-user-select:text;user-select:text}
   .linkrow input:focus{box-shadow:inset 0 0 0 2px var(--accent)}
   .linkrow .btn{flex:0 0 auto;padding:12px 16px}
+  .linkrow input[type=time]{font-size:16px;color-scheme:dark}
   .linkrow input:disabled,.btn:disabled{opacity:.45}
   .field{display:block;font-size:13px;font-weight:700;color:var(--muted);margin:12px 0 0}
   .field input{display:block;width:100%;margin-top:6px;font:700 16px var(--round);padding:12px;border-radius:14px;border:0;outline:0;
@@ -1525,6 +1526,7 @@ card.addEventListener('click', e=>{
   else if (act==='stAsk') ST.ask(+b.dataset.min);
   else if (act==='stUnlock'){ const i = document.getElementById('stCodeIn'); ST.tryCode(i ? i.value : ''); }
   else if (act==='stPinAdd'){ const i = document.getElementById('stPin'); ST.tryPin(i ? i.value : '', +b.dataset.min); }
+  else if (act==='stPinUntil'){ const i = document.getElementById('stPin'), t = document.getElementById('stPinUntil'); ST.tryPinUntil(i ? i.value : '', t ? t.value : ''); }
   else if (act==='stView'){ ST.view = b.dataset.view; ST.showLock(); }
   else if (act==='stCopy'){ const q = ST.data.reqs[ST.data.reqs.length-1];
     if (q && navigator.clipboard) navigator.clipboard.writeText(ST.requestText(q)).then(()=>toast('Copied'), ()=>toast('Press and hold the text to copy it')); }
@@ -1568,6 +1570,16 @@ function fmtTime(ms){
   if (s < 60) return s+'s';
   if (m < 60) return m+'m';
   return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m';
+}
+const fmtClock = ms => new Date(ms).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+// Deadline codes are made for 15-minute clock slots ('u0830' … 'u2400' = midnight).
+function deadlineSlots(day){
+  const [y,m,d] = day.split('-').map(Number), out = [], now = Date.now();
+  for (let i = 1; i <= 96; i++){
+    const ts = new Date(y, m-1, d, 0, i*15).getTime();
+    if (ts > now - 15*60000) out.push({ts, tag:'u'+String(Math.floor(i/4)).padStart(2,'0')+String((i%4)*15).padStart(2,'0')});
+  }
+  return out;
 }
 const msToMidnight = ()=>{ const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()+1) - d; };
 
@@ -1616,23 +1628,25 @@ async function unlockCode(key, day, req, min){
 }
 
 const ST = {
-  data: Object.assign({cfg:null, day:'', ms:0, extraMin:0, warned:'', reqs:[], fails:0, failUntil:0}, load(ST_KEY, {})),
-  locked:false, view:'main', authed:false, lastTick:0, lastSave:0,
+  data: Object.assign({cfg:null, day:'', ms:0, extraMin:0, warned:'', reqs:[], fails:0, failUntil:0, until:0, warnedUntil:0, lockouts:0}, load(ST_KEY, {})),
+  locked:false, view:'main', authed:false, lastTick:0, lastSave:0, wasBlocked:false,
   today(){ const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); },
   save(){ store(ST_KEY, this.data); },
   rollDay(){
     const t = this.today();
-    if (this.data.day !== t){ Object.assign(this.data, {day:t, ms:0, extraMin:0, reqs:[], warned:''}); this.save(); }
+    if (this.data.day !== t){ Object.assign(this.data, {day:t, ms:0, extraMin:0, reqs:[], warned:'', until:0, warnedUntil:0, lockouts:0}); this.save(); }
   },
   limitMs(){ const c = this.data.cfg; return c ? Math.max(0, c.limitMin + this.data.extraMin) * 60000 : null; },
   left(){ const l = this.limitMs(); return l == null ? null : Math.max(0, l - this.data.ms); },
+  // A parent's "open until" deadline: play is free (no balance used) until then.
+  openUntil(){ return this.data.cfg && this.data.until > Date.now() ? this.data.until : 0; },
 
   tick(){
     const now = Date.now();
     const dt = this.lastTick ? Math.min(now - this.lastTick, 5000) : 0;
     this.lastTick = now;
     this.rollDay();
-    if (this.data.cfg && !document.hidden && !this.locked && dt > 0){
+    if (this.data.cfg && !document.hidden && !this.locked && !this.openUntil() && dt > 0){
       this.data.ms += dt;
       if (now - this.lastSave > 10000){ this.lastSave = now; this.save(); }
     }
@@ -1642,8 +1656,16 @@ const ST = {
   check(){
     const left = this.left();
     if (left == null){ if (this.locked) this.unlock(); return; }
-    if (left <= 0){ if (!this.locked) this.lock(); return; }
+    const until = this.openUntil();
+    if (left <= 0 && !until){ if (!this.locked) this.lock(); return; }
     if (this.locked) this.unlock();
+    if (until){
+      if (left <= 0 && until - Date.now() <= 5*60000 && this.data.warnedUntil !== until){
+        this.data.warnedUntil = until; this.save();
+        toast('Open until '+fmtClock(until)+', then the game locks');
+      }
+      return;
+    }
     if (left <= 5*60000 && this.data.warned !== this.data.day){
       this.data.warned = this.data.day; this.save();
       toast(fmtTime(left)+' of play left today');
@@ -1665,25 +1687,40 @@ const ST = {
   },
   render(){
     const left = this.left();
+    const until = this.openUntil();
     if (left == null) timeLeftEl.classList.remove('on','low');
-    else {
+    else if (until){
+      timeLeftEl.textContent = 'open until '+fmtClock(until);
+      timeLeftEl.classList.add('on');
+      timeLeftEl.classList.toggle('low', left <= 0 && until - Date.now() <= 5*60000);
+    } else {
       timeLeftEl.textContent = left > 0 ? fmtTime(left)+' left' : "time's up";
       timeLeftEl.classList.add('on');
       timeLeftEl.classList.toggle('low', left <= 5*60000);
     }
-    if (this.locked){ const el = document.getElementById('stUntil'); if (el) el.textContent = fmtTime(msToMidnight()); }
+    if (this.locked){
+      const el = document.getElementById('stUntil'); if (el) el.textContent = fmtTime(msToMidnight());
+      const b = this.blocked();
+      if (b){ const w = document.getElementById('stWait'); if (w) w.textContent = fmtTime(this.data.failUntil - Date.now()); }
+      if (this.wasBlocked && !b) this.showLock();
+      this.wasBlocked = b;
+    }
   },
 
   // ---- lock screen ----
   blocked(){ return Date.now() < this.data.failUntil; },
   showLock(){
     const q = this.data.reqs[this.data.reqs.length-1], blocked = this.blocked();
+    this.wasBlocked = blocked;
+    const waitNote = `<p class="fine">Too many wrong tries. Try again in <b id="stWait">${fmtTime(this.data.failUntil - Date.now())}</b>.</p>`;
     const chips = act => `<div class="chips">${EXTRA_CHOICES.map(m=>`<button class="btn" data-act="${act}" data-min="${m}">+${m} min</button>`).join('')}</div>`;
     const body = this.view === 'pin' ? `
       <h3>PARENT UNLOCK</h3>
       <div class="linkrow"><input id="stPin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="Parent PIN" ${blocked?'disabled':''}></div>
       ${chips('stPinAdd')}
-      ${blocked ? '<p class="fine">Too many wrong tries. Wait a few minutes.</p>' : ''}
+      <div class="linkrow" style="margin-top:8px"><input id="stPinUntil" type="time" step="900" aria-label="Open until" ${blocked?'disabled':''}>
+        <button class="btn" data-act="stPinUntil" ${blocked?'disabled':''}>OPEN UNTIL</button></div>
+      ${blocked ? waitNote : ''}
       <p class="fine" style="text-align:center"><button class="linkbtn" data-act="stView" data-view="main">Back</button></p>` : `
       <h3>ASK FOR MORE TIME</h3>
       ${chips('stAsk')}
@@ -1693,7 +1730,7 @@ const ST = {
       <h3>GOT A CODE?</h3>
       <div class="linkrow"><input id="stCodeIn" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="6-digit code" ${blocked?'disabled':''}>
         <button class="btn primary" data-act="stUnlock" ${blocked?'disabled':''}>UNLOCK</button></div>
-      ${blocked ? '<p class="fine">Too many wrong codes. Wait a few minutes.</p>' : ''}
+      ${blocked ? waitNote : ''}
       <p class="fine" style="text-align:center"><button class="linkbtn" data-act="stView" data-view="pin">Parent here? Unlock with PIN</button></p>`;
     openModal(`
       <div class="tag">Screen time</div>
@@ -1716,7 +1753,11 @@ const ST = {
   },
   fail(what){
     this.data.fails = (this.data.fails||0) + 1;
-    if (this.data.fails >= 5){ this.data.fails = 0; this.data.failUntil = Date.now() + 10*60000; }
+    // 5 wrong in a row: wait 10 min, then 20, 40 … (resets each day)
+    if (this.data.fails >= 5){
+      this.data.fails = 0; this.data.lockouts = (this.data.lockouts||0) + 1;
+      this.data.failUntil = Date.now() + 10*60000 * 2 ** Math.min(this.data.lockouts - 1, 5);
+    }
     this.save();
     toast(what);
     if (this.blocked()) this.showLock();
@@ -1726,16 +1767,23 @@ const ST = {
     toast(`+${min} minutes added for today`);
     this.check(); this.render();
   },
+  grantUntil(ts){
+    this.data.until = Math.max(this.data.until || 0, ts); this.data.fails = 0; this.save();
+    toast('Open until '+fmtClock(this.data.until));
+    this.check(); this.render();
+  },
   async tryCode(raw){
     if (this.blocked()) return;
     const code = String(raw||'').replace(/\D/g,'');
     if (code.length !== 6){ toast('Codes are 6 digits'); return; }
     const key = this.data.cfg.key;
-    for (const q of this.data.reqs) for (const m of CODE_MINUTES){
-      if (q.d === this.data.day && await unlockCode(key, q.d, q.r, m) === code){
-        this.data.reqs = this.data.reqs.filter(x=>x !== q);
-        this.grant(m); return;
-      }
+    for (const q of this.data.reqs){
+      if (q.d !== this.data.day) continue;
+      const done = ()=>{ this.data.reqs = this.data.reqs.filter(x=>x !== q); };
+      for (const m of CODE_MINUTES)
+        if (await unlockCode(key, q.d, q.r, m) === code){ done(); this.grant(m); return; }
+      for (const s of deadlineSlots(q.d))
+        if (await unlockCode(key, q.d, q.r, s.tag) === code){ done(); this.grantUntil(s.ts); return; }
     }
     this.fail("That code didn't match");
   },
@@ -1743,6 +1791,14 @@ const ST = {
     if (this.blocked()) return;
     if (pin && await pinCheck(pin) === this.data.cfg.pinCheck) this.grant(min);
     else this.fail('Wrong PIN');
+  },
+  async tryPinUntil(pin, hhmm){
+    if (this.blocked()) return;
+    if (!pin || await pinCheck(pin) !== this.data.cfg.pinCheck){ this.fail('Wrong PIN'); return; }
+    const m = /^(\d{2}):(\d{2})$/.exec(hhmm || '');
+    const d = new Date(); const ts = m ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), +m[1], +m[2]).getTime() : 0;
+    if (ts <= Date.now()){ toast('Pick a time later today'); return; }
+    this.grantUntil(ts);
   },
 };
 
