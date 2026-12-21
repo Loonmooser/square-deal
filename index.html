@@ -1610,6 +1610,10 @@ function freeWindowEnd(free, now = new Date()){
   }
   return end;
 }
+// Default schedule, used until free times are changed in the settings:
+// Mon, Tue, Wed, Fri 7:00–7:30 AM; Thu 7:50–8:30 AM.
+const FREE_DEFAULT = [{days:[1,2,3,5], from:'07:00', to:'07:30'}, {days:[4], from:'07:50', to:'08:30'}];
+const freeList = cfg => cfg && Array.isArray(cfg.free) ? cfg.free : FREE_DEFAULT;
 function freeWindowLabel(w){
   const d = [...w.days].sort((a,b)=>a-b), k = d.join('');
   const days = k === '0123456' ? 'Every day' : k === '12345' ? 'Weekdays' : k === '06' ? 'Weekends' : d.map(i=>DAY_NAMES[i]).join(', ');
@@ -1677,7 +1681,7 @@ const ST = {
     if (!this.data.cfg) return 0;
     return Math.max(this.data.until > Date.now() ? this.data.until : 0, this.freeUntil());
   },
-  freeUntil(){ return this.data.cfg ? freeWindowEnd(this.data.cfg.free) : 0; },
+  freeUntil(){ return this.data.cfg ? freeWindowEnd(freeList(this.data.cfg)) : 0; },
 
   tick(){
     const now = Date.now();
@@ -1849,7 +1853,7 @@ function screenTimeSection(){
   const st = (v,k)=>`<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`;
   return `<h3>SCREEN TIME</h3>
     <div class="grid2">${st(ST.data.ms >= 60000 ? fmtTime(ST.data.ms) : '0m','PLAYED TODAY')}${st(Math.round(ST.limitMs()/60000)+'m','LIMIT TODAY')}</div>
-    ${c.free && c.free.length ? `<p class="fine">Free times (not counted): ${c.free.map(freeWindowLabel).join('; ')}.</p>` : ''}
+    ${freeList(c).length ? `<p class="fine">Free times (not counted): ${freeList(c).map(freeWindowLabel).join('; ')}.</p>` : ''}
     <p class="fine">Requests for more time are texted to ${stEsc(c.phone)}.</p>
     <div class="btnrow"><button class="btn" data-act="stChange">CHANGE (NEEDS PIN)</button></div>`;
 }
@@ -1874,7 +1878,7 @@ function stFreeAdd(){
 }
 function showStSetup(){
   const c = ST.data.cfg, builtIn = !c && ST_PRESET;
-  ST.freeDraft = c && c.free ? c.free.map(w=>({days:[...w.days], from:w.from, to:w.to})) : [];
+  ST.freeDraft = freeList(c).map(w=>({days:[...w.days], from:w.from, to:w.to}));
   openModal(`
     <div class="tag">Screen time</div>
     <h2>Daily limit</h2>
