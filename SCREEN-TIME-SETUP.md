@@ -23,7 +23,9 @@ Both phones work out the same code from the parent PIN, the date, the request nu
 - the parent's phone number (requests are texted here),
 - a parent PIN of at least 4 digits, typed twice.
 
-To change or turn off the limit later, use **Change (needs PIN)** in the same place.
+**Free times (optional):** in the same screen, under **Free times**, pick days and a start and end time, then tap **Add**, for example weekends 9:00 AM to 12:00 PM. During a free time, play isn't counted toward the daily limit and the game won't lock. A window can run past midnight (for example Friday 8:00 PM to 1:00 AM). The header shows "free time until …" while one is on.
+
+To change or turn off the limit or free times later, use **Change (needs PIN)** in the same place.
 
 **On the parent's phone (once):** open the link in the first request, or go to https://loonmooser.github.io/square-deal/unlock.html, and enter the same PIN. It's remembered on that phone. You can add the page to your home screen for quick access.
 
