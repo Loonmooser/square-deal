@@ -518,8 +518,11 @@ document.addEventListener('visibilitychange', ()=>{
 // ---------- Haptics ----------
 // Android: Vibration API. iPhone (iOS 18+ Safari): toggling a hidden <input switch> gives a light tap.
 const hapLabel = document.getElementById('hapLabel');
+// In the iPhone app build, the app's own haptic engine is used instead.
+const nativeBridge = (window.webkit && window.webkit.messageHandlers) || null;
 function buzz(ms){
   if (!settings.haptics) return;
+  if (nativeBridge && nativeBridge.haptic){ nativeBridge.haptic.postMessage(ms); return; }
   if (navigator.vibrate) { navigator.vibrate(ms); return; }
   try { hapLabel.click(); } catch(e){}
 }
@@ -1570,8 +1573,40 @@ const msToMidnight = ()=>{ const d = new Date(); return new Date(d.getFullYear()
 
 // The same three functions live in unlock.html; keep them identical.
 async function sha256hex(text){
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  const bytes = new TextEncoder().encode(text);
+  if (window.crypto && crypto.subtle){
+    const buf = await crypto.subtle.digest('SHA-256', bytes);
+    return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  return sha256js(bytes);
+}
+// Plain SHA-256 for places without crypto.subtle (the iPhone app build); same result.
+function sha256js(bytes){
+  const H = [], K = [], frac = x => ((x - Math.floor(x)) * 4294967296) | 0;
+  for (let n = 2, found = 0; found < 64; n++){
+    let prime = true; for (let d = 2; d*d <= n; d++) if (n % d === 0){ prime = false; break; }
+    if (prime){ if (found < 8) H[found] = frac(Math.sqrt(n)); K[found++] = frac(Math.cbrt(n)); }
+  }
+  const len = bytes.length, total = ((len + 9 + 63) >> 6) << 6;
+  const m = new Uint8Array(total); m.set(bytes); m[len] = 0x80;
+  const dv = new DataView(m.buffer), bits = len * 8;
+  dv.setUint32(total-8, Math.floor(bits / 4294967296)); dv.setUint32(total-4, bits >>> 0);
+  const w = new Int32Array(64), rotr = (x,r) => (x >>> r) | (x << (32 - r));
+  for (let o = 0; o < total; o += 64){
+    for (let i = 0; i < 16; i++) w[i] = dv.getInt32(o + i*4);
+    for (let i = 16; i < 64; i++){
+      const x = w[i-15], y = w[i-2];
+      w[i] = (w[i-16] + (rotr(x,7) ^ rotr(x,18) ^ (x >>> 3)) + w[i-7] + (rotr(y,17) ^ rotr(y,19) ^ (y >>> 10))) | 0;
+    }
+    let [a,b,c,d,e,f,g,h] = H;
+    for (let i = 0; i < 64; i++){
+      const t1 = (h + (rotr(e,6) ^ rotr(e,11) ^ rotr(e,25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((rotr(a,2) ^ rotr(a,13) ^ rotr(a,22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a,b,c,d,e,f,g,h].forEach((v,i) => H[i] = (H[i] + v) | 0);
+  }
+  return H.map(x => (x >>> 0).toString(16).padStart(8,'0')).join('');
 }
 const pinCheck = pin => sha256hex('square-deal|pin|'+pin);
 const pinKey = pin => sha256hex('square-deal|key|'+pin);
@@ -1676,6 +1711,7 @@ const ST = {
     this.showLock();
     const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const url = `sms:${encodeURIComponent(this.data.cfg.phone.replace(/[^\d+]/g,''))}${ios ? '&' : '?'}body=${encodeURIComponent(this.requestText(q))}`;
+    if (nativeBridge && nativeBridge.open){ nativeBridge.open.postMessage(url); return; }
     try { const a = document.createElement('a'); a.href = url; a.click(); } catch(e){}
   },
   fail(what){

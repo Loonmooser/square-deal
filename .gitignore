@@ -1,3 +1,6 @@
 .DS_Store
 Thumbs.db
 .claude/
+ios/Web/
+ios/*.xcodeproj/
+ios/dd/

@@ -1,0 +1,71 @@
+name: Build iPhone app (unsigned)
+
+# Builds an unsigned SquareDeal .ipa on a Mac. Sign and install it from your PC
+# with Sideloadly and your Apple ID (see IPHONE-APP.md).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - icons/**
+      - ios/**
+      - .github/workflows/ios.yml
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Bundle the game into the app
+        run: |
+          set -euo pipefail
+          rm -rf ios/Web && mkdir -p ios/Web
+          cp index.html ios/Web/
+          cp -R icons ios/Web/
+          ls -la ios/Web
+
+      - name: Generate the Xcode project
+        run: cd ios && xcodegen generate
+
+      - name: Build unsigned app
+        run: |
+          set -euo pipefail
+          cd ios
+          xcodebuild -project SquareDeal.xcodeproj -scheme SquareDeal -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -30
+          APP="$(find dd/Build/Products -maxdepth 2 -name '*.app' | head -1)"
+          echo "Built: $APP"
+          test -f "$APP/Web/index.html"
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -qry ../SquareDeal-unsigned.ipa Payload
+          ls -la ../SquareDeal-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SquareDeal-unsigned-ipa
+          path: SquareDeal-unsigned.ipa
+          retention-days: 30
+
+      - name: Save the app to the build-output branch (so it can be fetched with git)
+        run: |
+          set -euo pipefail
+          mkdir publish && cp SquareDeal-unsigned.ipa publish/ && cd publish
+          git init -q -b build-output
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add SquareDeal-unsigned.ipa
+          git commit -q -m "Unsigned iPhone app from run ${GITHUB_RUN_NUMBER}"
+          git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" build-output
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
