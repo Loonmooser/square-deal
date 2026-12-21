@@ -1758,15 +1758,19 @@ function screenTimeSection(){
     <p class="fine">Requests for more time are texted to ${stEsc(c.phone)}.</p>
     <div class="btnrow"><button class="btn" data-act="stChange">CHANGE (NEEDS PIN)</button></div>`;
 }
+// The iPhone app build can carry a built-in parent PIN (only its hashes, passed in
+// by the app as window.SD_PRESET). The website never has one.
+const ST_PRESET = (window.SD_PRESET && /^[0-9a-f]{64}$/.test(SD_PRESET.pinCheck || '') && /^[0-9a-f]{64}$/.test(SD_PRESET.key || '')) ? SD_PRESET : null;
 function showStSetup(){
-  const c = ST.data.cfg;
+  const c = ST.data.cfg, builtIn = !c && ST_PRESET;
   openModal(`
     <div class="tag">Screen time</div>
     <h2>Daily limit</h2>
     <label class="field">Minutes of play per day<input id="stMin" type="number" inputmode="numeric" min="5" max="600" step="5" value="${c ? c.limitMin : 60}"></label>
     <label class="field">Parent's phone number (requests are texted here)<input id="stPhone" type="tel" autocomplete="off" value="${stEsc(c ? c.phone : '')}" placeholder="+1 555 123 4567"></label>
+    ${builtIn ? `<p class="fine">This app already has the parent PIN built in.</p>` : `
     <label class="field">${c ? 'New parent PIN (leave blank to keep it)' : 'Parent PIN (at least 4 digits)'}<input id="stPin1" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
-    <label class="field">Type the PIN again<input id="stPin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>
+    <label class="field">Type the PIN again<input id="stPin2" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12"></label>`}
     <p class="fine">The parent's phone needs the same PIN once: open the link in the first request, or go to ${stEsc(UNLOCK_URL.replace(/^https:\/\//,''))}.</p>
     <div class="btnrow">${c ? '<button class="btn" data-act="stOff">TURN OFF</button>' : '<button class="btn" data-act="close">CANCEL</button>'}<button class="btn primary" data-act="stSave">SAVE</button></div>`);
 }
@@ -1786,11 +1790,12 @@ async function stSave(){
   const c = ST.data.cfg;
   if (!(min >= 5 && min <= 600)){ toast('Pick 5 to 600 minutes'); return; }
   if (phone.replace(/\D/g,'').length < 7){ toast('Enter the phone number requests should go to'); return; }
-  if (!c || p1 || p2){
+  const base = c || ST_PRESET;
+  if (!base || p1 || p2){
     if (!/^\d{4,12}$/.test(p1)){ toast('The PIN needs at least 4 digits'); return; }
     if (p1 !== p2){ toast("The two PINs don't match"); return; }
   }
-  const cfg = {limitMin:min, phone, pinCheck: c ? c.pinCheck : '', key: c ? c.key : ''};
+  const cfg = {limitMin:min, phone, pinCheck: base ? base.pinCheck : '', key: base ? base.key : ''};
   if (p1){ cfg.pinCheck = await pinCheck(p1); cfg.key = await pinKey(p1); }
   ST.data.cfg = cfg; ST.authed = false; ST.save();
   closeModal();

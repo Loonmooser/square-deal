@@ -31,7 +31,18 @@ jobs:
           rm -rf ios/Web && mkdir -p ios/Web
           cp index.html ios/Web/
           cp -R icons ios/Web/
+          # Built-in parent PIN (app only): store just its hashes, never the PIN itself.
+          if [ -n "${SD_PARENT_PIN:-}" ]; then
+            CHECK=$(printf '%s' "square-deal|pin|${SD_PARENT_PIN}" | shasum -a 256 | cut -d' ' -f1)
+            KEY=$(printf '%s' "square-deal|key|${SD_PARENT_PIN}" | shasum -a 256 | cut -d' ' -f1)
+            printf '{"pinCheck":"%s","key":"%s"}' "$CHECK" "$KEY" > ios/Web/preset.json
+            echo "Built-in parent PIN included"
+          else
+            echo "No SD_PARENT_PIN secret: no built-in PIN"
+          fi
           ls -la ios/Web
+        env:
+          SD_PARENT_PIN: ${{ secrets.SD_PARENT_PIN }}
 
       - name: Generate the Xcode project
         run: cd ios && xcodegen generate

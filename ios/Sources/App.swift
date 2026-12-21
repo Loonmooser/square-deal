@@ -79,6 +79,13 @@ final class GameViewController: UIViewController, WKNavigationDelegate, WKScript
         config.websiteDataStore = .default()
         let webRoot = Bundle.main.url(forResource: "Web", withExtension: nil)!
         config.setURLSchemeHandler(BundleSchemeHandler(root: webRoot), forURLScheme: BundleSchemeHandler.scheme)
+        // A built-in parent PIN, if this build has one: Web/preset.json holds only its hashes.
+        if let data = try? Data(contentsOf: webRoot.appendingPathComponent("preset.json")),
+           let json = String(data: data, encoding: .utf8),
+           (try? JSONSerialization.jsonObject(with: data)) is [String: Any] {
+            config.userContentController.addUserScript(WKUserScript(
+                source: "window.SD_PRESET = \(json);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
         config.userContentController.add(WeakHandler(self), name: "haptic")
         config.userContentController.add(WeakHandler(self), name: "open")
 
