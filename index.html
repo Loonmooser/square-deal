@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <title>Square Deal</title>
-<meta name="claude:search" content="Square Deal is a calm block puzzle: drag pieces onto an 8×8 grid and fill whole rows or columns to clear them. Pick a theme in the menu: Ocean, with sea-glass tiles over an underwater scene of light rays, bubbles and kelp, or Forest, with painted wooden blocks under a leafy canopy with falling leaves. Each theme has its own sound and music. A fair, ad-free take on the drag-and-drop block puzzle genre, with undo, stats and every hand guaranteed placeable.">
+<meta name="claude:search" content="Square Deal is a calm block puzzle: drag pieces onto an 8×8 grid and fill whole rows or columns to clear them. Pick a theme in the menu: Ocean, with sea-glass tiles over an underwater scene of light rays, bubbles and kelp, or Forest, with painted wooden blocks under a leafy canopy with falling leaves. Each theme has its own sound and music. A fair, ad-free take on the drag-and-drop block puzzle genre, with undo, stats, every hand guaranteed placeable, and optional block colors per piece size set on a color wheel or with RGB values.">
 <style>
   :root{
     --round:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Nunito","Varela Round",system-ui,sans-serif;
@@ -169,6 +169,68 @@
   .reqtext{font-size:12px;line-height:1.45;background:rgba(var(--fg),.06);padding:10px 12px;border-radius:12px;margin:6px 0 0;
     overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
   .linkbtn{appearance:none;border:0;background:none;color:var(--accent);font:700 13px var(--round);text-decoration:underline;cursor:pointer;padding:10px}
+
+  /* ---------- Block colors (color by size) ---------- */
+  .colorsbtn{appearance:none;border:0;width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 2px;cursor:pointer;
+    background:none;border-bottom:1px solid rgba(var(--fg),.1);color:var(--text);font:700 13px var(--round);letter-spacing:.12em;touch-action:manipulation}
+  .colorsbtn span{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}
+  .colorsbtn .sw{display:flex;gap:2px}
+  .colorsbtn .sw i{width:9px;height:14px;border-radius:3px}
+  .sizes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+  .size{appearance:none;border:0;border-radius:14px;padding:8px 2px 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;
+    background:rgba(var(--fg),.06);box-shadow:inset 0 0 0 1px rgba(var(--fg),.15);color:var(--text);font:800 15px var(--round);touch-action:manipulation}
+  .size.on{background:rgba(var(--accent-rgb),.14);box-shadow:inset 0 0 0 2px var(--accent)}
+  .size svg{width:30px;height:30px}
+  .size small{font-size:9px;font-weight:700;letter-spacing:.08em;color:var(--muted)}
+  .picker{margin-top:10px;padding:14px;border-radius:18px;background:rgba(var(--fg),.05);box-shadow:inset 0 0 0 1px rgba(var(--fg),.12)}
+  .pickhead{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .pickhead canvas{width:56px;height:56px;flex:none}
+  .pickhead b{display:block;font-size:16px;white-space:nowrap}
+  .pickhead span{display:block;font-size:12px;line-height:1.4;color:var(--muted)}
+  .pickhead .pktext{flex:1;min-width:0}
+  .pkbtns{display:flex;gap:6px;flex:none}
+  .pkundo{appearance:none;border:0;flex:none;padding:7px 6px 6px;min-width:50px;border-radius:16px;display:flex;flex-direction:column;align-items:center;gap:3px;
+    background:rgba(var(--fg),.08);box-shadow:inset 0 0 0 1px rgba(var(--fg),.2);color:rgb(var(--fg));font:700 11px var(--round);letter-spacing:.1em;
+    cursor:pointer;touch-action:manipulation}
+  .pkundo svg{width:20px;height:20px}
+  .pkundo:active{background:rgba(var(--fg),.18)}
+  .pkundo:disabled{opacity:.3;cursor:default}
+  .wheelbox{position:relative;width:min(232px,100%);aspect-ratio:1;margin:0 auto;touch-action:none;cursor:crosshair;border-radius:50%;outline:0}
+  .wheelbox canvas{width:100%;height:100%;display:block}
+  .knob{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #fff;pointer-events:none;
+    box-shadow:0 0 0 1px rgba(0,0,0,.35),0 3px 8px rgba(0,0,0,.45)}
+  .wheelbox:focus-visible .knob{box-shadow:0 0 0 3px var(--accent),0 3px 8px rgba(0,0,0,.45)}
+  .picker{position:relative}
+  .wheelwrap{position:relative;width:min(232px,100%);margin:0 auto}
+  .wheelwrap .wheelbox{width:100%}
+  .knob{transition:transform .15s,box-shadow .15s}
+  .knob.lifted{transform:scale(1.16);box-shadow:0 0 0 1px rgba(0,0,0,.35),0 10px 16px rgba(0,0,0,.5)}
+  /* The bee helper (Undo/Redo) and its barely-there on/off switch in the wheel's corner */
+  .bee{position:absolute;left:0;top:0;width:40px;height:32px;z-index:3;pointer-events:none;will-change:transform;
+    filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
+  .bee svg{width:100%;height:100%;display:block;overflow:visible}
+  .bee .wing{transform-box:fill-box;transform-origin:50% 100%;animation:flap .07s linear infinite alternate}
+  .bee .wing + .wing{animation-delay:-.035s}
+  @keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(.3)}}
+  .beetog{position:absolute;right:-12px;bottom:-12px;width:40px;height:40px;padding:11px;border:0;border-radius:50%;background:none;
+    cursor:pointer;opacity:.2;touch-action:manipulation}
+  .beetog.off{opacity:.08;filter:grayscale(1)}
+  .beetog:focus-visible{opacity:.8;outline:2px solid var(--accent)}
+  .beetog svg{width:100%;height:100%;display:block}
+  .plabel{margin:14px 0 0;font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--muted)}
+  .bright{display:block;width:100%;height:30px;margin:2px 0 0;-webkit-appearance:none;appearance:none;background:transparent;touch-action:none;cursor:pointer}
+  .bright::-webkit-slider-runnable-track{height:14px;border-radius:7px;background:var(--track,#888)}
+  .bright::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-7px;border-radius:50%;background:var(--thumb,#fff);
+    border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.4)}
+  .bright::-moz-range-track{height:14px;border-radius:7px;background:var(--track,#888)}
+  .bright::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--thumb,#fff);border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35),0 2px 6px rgba(0,0,0,.4)}
+  .bright:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:8px}
+  .rgb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.6fr);gap:8px;margin-top:10px}
+  .rgb label{font-size:11px;font-weight:800;letter-spacing:.14em;color:var(--muted);text-align:center}
+  .rgb input{display:block;width:100%;margin-top:4px;font:700 16px var(--round);padding:10px 2px;text-align:center;border-radius:12px;border:0;outline:0;
+    background:rgba(var(--fg),.08);box-shadow:inset 0 0 0 1px rgba(var(--fg),.25);color:var(--text);-webkit-user-select:text;user-select:text}
+  .rgb input:focus{box-shadow:inset 0 0 0 2px var(--accent)}
+  .rgb input.bad{box-shadow:inset 0 0 0 2px var(--alert)}
 </style>
 </head>
 <body>
@@ -276,6 +338,23 @@ FAMILIES.forEach((f,fi)=>{ f.pieces = orientations(parseShape(f.shape)).map(c=>m
 const SMALL_FAMILIES = FAMILIES.filter(f=>f.pieces[0].n<=3);
 const MONO = FAMILIES[0].pieces[0];
 
+// ---------- Block colors by size (optional, Menu → Block colors) ----------
+// When on, every piece with the same number of squares shares one color the
+// player picks. Saves store color indexes: 0-7 are the theme's colors, and
+// 8 and up are these size colors, in SIZES order.
+const SIZES = [...new Set(PIECES.map(p=>p.n))].sort((a,b)=>a-b);   // 1,2,3,4,5,6,9
+const THEME_COLORS = 8;
+const DEFAULT_SIZE_COLORS = {1:'#e07f68', 2:'#dcc28a', 3:'#7cc4ad', 4:'#45a8b8', 5:'#4a74ad', 6:'#8c7bb5', 9:'#d79aa6'};
+const sizeColorIndex = n => THEME_COLORS + SIZES.indexOf(n);
+function cleanSizeColors(o){
+  const out = {};
+  for (const n of SIZES){
+    const v = o && typeof o[n]==='string' ? o[n].toLowerCase() : '';
+    out[n] = /^#[0-9a-f]{6}$/.test(v) ? v : (DEFAULT_SIZE_COLORS[n] || '#8899aa');
+  }
+  return out;
+}
+
 // ---------- Bitboard logic (one 8-bit mask per row) ----------
 function boardRows(board){
   const r = [0,0,0,0,0,0,0,0];
@@ -347,7 +426,10 @@ function dealHand(board){
     return null;
   };
   const ps = attempt(FAMILIES, 60) || attempt(SMALL_FAMILIES, 60) || [MONO, MONO, MONO];
-  return ps.map(p=>({pid:p.id, color:Math.floor(rand()*COLORS.length)}));
+  return ps.map(p=>{
+    const c = Math.floor(rand()*THEME_COLORS);   // always drawn, so size colors never change which pieces you get
+    return {pid:p.id, color: settings.sizeColors ? sizeColorIndex(p.n) : c};
+  });
 }
 
 // ---------- Persistence ----------
@@ -357,7 +439,9 @@ const store = (k,v)=>{ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e
 const clone = o => JSON.parse(JSON.stringify(o));
 const defaultStats = ()=>({played:0,totalScore:0,best:0,lines:0,pieces:0,bestCombo:0,bestMove:0,mostLines:0});
 
-let settings = Object.assign({sound:true, music:true, haptics:true, theme:'ocean'}, load(LS.settings, {}));
+let settings = Object.assign({sound:true, music:true, haptics:true, theme:'ocean', sizeColors:false,
+  bee: !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)}, load(LS.settings, {}));
+settings.sizeColor = cleanSizeColors(settings.sizeColor);
 let stats = Object.assign(defaultStats(), load(LS.stats, {}));
 let S = null, undoSnap = null, statsBackup = null;
 
@@ -866,12 +950,14 @@ const THEMES = {
 };
 const THEME_ORDER = ['ocean','forest'];
 let T = THEMES.ocean;
-let COLORS = T.colors;
+let COLORS = T.colors.slice();
+// Color index → hex: the theme's 8 colors, then the player's size colors.
+function rebuildColors(){ COLORS = T.colors.concat(SIZES.map(n=>settings.sizeColor[n])); }
 
 function applyTheme(id){
   T = THEMES[id] || THEMES.ocean;
   settings.theme = T.id;
-  COLORS = T.colors;
+  rebuildColors();
   document.body.dataset.skin = T.id;
   const meta = document.querySelector('meta[name=theme-color]'); if (meta) meta.content = T.themeColor;
   const decor = document.getElementById('decor'); decor.innerHTML = ''; T.decor(decor);
@@ -1476,6 +1562,9 @@ function showMenu(){
     <h3 style="margin-top:4px">THEME</h3>
     <div class="themes">${THEME_ORDER.map(id=>{ const th = THEMES[id];
       return `<button class="theme ${th.id===T.id?'on':''}" data-act="theme" data-theme="${th.id}">${th.name}<span class="sw">${th.colors.map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`; }).join('')}</div>
+    <button class="colorsbtn" data-act="colors">BLOCK COLORS<span>${settings.sizeColors
+      ? `<span class="sw">${SIZES.map(n=>`<i style="background:${settings.sizeColor[n]}"></i>`).join('')}</span>BY SIZE`
+      : 'THEME'} ›</span></button>
     <label class="toggle">SOUND FX<input type="checkbox" data-set="sound" ${settings.sound?'checked':''}></label>
     <label class="toggle">MUSIC<input type="checkbox" data-set="music" ${settings.music?'checked':''}></label>
     <label class="toggle">HAPTICS<input type="checkbox" data-set="haptics" ${settings.haptics?'checked':''}></label>
@@ -1501,6 +1590,375 @@ function showMenu(){
     ${oddsTable()}
     <p class="fine">All sound and music is synthesized live on your device.</p>
   `);
+}
+
+// ---------- Block colors editor: a color per piece size ----------
+// Drag on the wheel for hue (around) and saturation (center = white), set
+// brightness with the slider, or type R, G, B (0-255) or a hex code.
+const PK = {n:SIZES[0], h:0, s:0, v:1, base:null, baseKey:'', saveT:0,
+            hist:[], redo:[], editing:false, dragging:false, editT:0};   // colors before each change (Undo) and after each undo (Redo)
+const $id = id => document.getElementById(id);
+
+// The most compact shape with n squares, as cells (used for the size icons and preview).
+function sizeShape(n){
+  let best = null;
+  for (const f of FAMILIES){
+    const c = parseShape(f.shape); if (c.length !== n) continue;
+    const w = Math.max(...c.map(q=>q[0]))+1, h = Math.max(...c.map(q=>q[1]))+1;
+    if (!best || Math.max(w,h) < Math.max(best.w,best.h)) best = {cells:c, w, h};
+  }
+  return best;
+}
+const sizeNames = n => FAMILIES.filter(f=>f.pieces[0].n===n).map(f=>f.name).join(', ');
+function sizeIcon(n){
+  const {cells, w, h} = sizeShape(n), s = Math.max(w,h);
+  return `<svg viewBox="0 0 ${s*10} ${s*10}" aria-hidden="true">${cells.map(([x,y])=>
+    `<rect x="${(x+(s-w)/2)*10+1}" y="${(y+(s-h)/2)*10+1}" width="8" height="8" rx="2" fill="${settings.sizeColor[n]}"/>`).join('')}</svg>`;
+}
+const sizeChips = ()=>SIZES.map(n=>`<button class="size ${n===PK.n?'on':''}" data-act="pickSize" data-n="${n}" aria-pressed="${n===PK.n}"
+  aria-label="${n} square${n>1?'s':''}">${sizeIcon(n)}${n}<small>SQUARE${n>1?'S':''}</small></button>`).join('');
+
+const hsvToRgb = (h,s,v)=>[5,3,1].map(k=>{ k = (k + h/60) % 6; return Math.round(255*(v - v*s*Math.max(0, Math.min(k, 4-k, 1)))); });
+function rgbToHsv([r,g,b]){
+  r/=255; g/=255; b/=255;
+  const mx = Math.max(r,g,b), d = mx - Math.min(r,g,b);
+  let h = 0;
+  if (d){ h = mx===r ? ((g-b)/d) % 6 : mx===g ? (b-r)/d + 2 : (r-g)/d + 4; h *= 60; if (h < 0) h += 360; }
+  return {h, s: mx ? d/mx : 0, v: mx};
+}
+const rgbHex = rgb => '#'+rgb.map(v=>v.toString(16).padStart(2,'0')).join('');
+
+function showColors(){
+  openModal(`
+    <div class="tag">Settings</div>
+    <h2>BLOCK COLORS</h2>
+    <label class="toggle">COLOR BY SIZE<input type="checkbox" id="pkOn" data-set="sizeColors" ${settings.sizeColors?'checked':''}></label>
+    <p class="fine" style="margin-top:8px">When this is on, every piece with the same number of squares gets the color you pick here. When it's off, pieces use the theme's colors.</p>
+    <div class="sizes" id="pkSizes">${sizeChips()}</div>
+    <div class="picker" id="pkPicker">
+      <div class="pickhead"><canvas id="pkPrev" aria-hidden="true"></canvas><div class="pktext"><b id="pkTitle"></b><span id="pkNames"></span></div>
+        <div class="pkbtns">
+          <button class="pkundo" id="pkUndo" data-act="colorsUndo" aria-label="Undo last color change" ${PK.hist.length?'':'disabled'}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/></svg>UNDO</button>
+          <button class="pkundo" id="pkRedo" data-act="colorsRedo" aria-label="Redo color change" ${PK.redo.length?'':'disabled'}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="m15 14 5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h4"/></svg>REDO</button>
+        </div></div>
+      <div class="wheelwrap">
+        <div class="wheelbox" id="pkWheel" tabindex="0" role="application" aria-label="Color wheel: drag to pick a color, or use the arrow keys">
+          <canvas id="pkCanvas"></canvas><div class="knob" id="pkKnob"></div></div>
+        <button class="beetog ${settings.bee?'':'off'}" id="pkBee" data-act="beeToggle" aria-pressed="${settings.bee}" aria-label="Bee helper for Undo and Redo">${BEE_SVG}</button>
+      </div>
+      <div class="plabel">BRIGHTNESS</div>
+      <input type="range" class="bright" id="pkV" min="0" max="100" step="1" aria-label="Brightness">
+      <div class="rgb">
+        <label>R<input id="pkR" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Red, 0 to 255"></label>
+        <label>G<input id="pkG" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Green, 0 to 255"></label>
+        <label>B<input id="pkB" inputmode="numeric" maxlength="3" autocomplete="off" aria-label="Blue, 0 to 255"></label>
+        <label>HEX<input id="pkHex" maxlength="7" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Hex color"></label>
+      </div>
+    </div>
+    <div class="btnrow"><button class="btn" data-act="colorsReset">DEFAULTS</button><button class="btn primary" data-act="colorsDone">DONE</button></div>`);
+  pkBind();
+  pkLoad();
+}
+
+// Turning size colors on or off repaints the pieces in hand. Placed blocks keep theirs.
+function recolorHand(){
+  if (!S) return;
+  for (const h of S.hand){
+    if (!h) continue;
+    if (settings.sizeColors) h.color = sizeColorIndex(PIECES[h.pid].n);
+    else if (h.color >= THEME_COLORS) h.color = h.pid % THEME_COLORS;
+  }
+  save(); requestRender();
+}
+
+function setSizeColor(n, hex){
+  settings.sizeColor[n] = hex;
+  if (!settings.sizeColors){   // picking a color turns the feature on
+    settings.sizeColors = true;
+    const on = $id('pkOn'); if (on) on.checked = true;
+    recolorHand();
+  }
+  rebuildColors(); tileCache.clear(); requestRender();
+  clearTimeout(PK.saveT); PK.saveT = setTimeout(()=>store(LS.settings, settings), 250);
+}
+
+// Load the selected size's color into the picker.
+function pkLoad(){
+  const hsv = rgbToHsv(hexRGB(settings.sizeColor[PK.n]));
+  PK.h = hsv.h; PK.s = hsv.s; PK.v = hsv.v;
+  $id('pkTitle').textContent = PK.n + ' square' + (PK.n>1?'s':'');
+  $id('pkNames').textContent = sizeNames(PK.n);
+  $id('pkV').value = Math.round(PK.v*100);
+  pkRefresh('');
+}
+
+// ---- Undo / Redo: one step per change. A change is a whole drag on the
+// wheel or slider, or a burst of typing; it ends on release, on leaving a
+// box, or after a short pause. A new change clears Redo.
+const pkSnap = ()=>({colors:{...settings.sizeColor}, on:settings.sizeColors, n:PK.n});
+function pkButtons(){
+  const u = $id('pkUndo'), r = $id('pkRedo');
+  if (u) u.disabled = !PK.hist.length;
+  if (r) r.disabled = !PK.redo.length;
+}
+function pkPush(){
+  PK.hist.push(pkSnap()); if (PK.hist.length > 50) PK.hist.shift();
+  PK.redo.length = 0;
+  pkButtons();
+}
+function pkBegin(){
+  if (!PK.editing){ pkPush(); PK.editing = true; }
+  clearTimeout(PK.editT);
+  PK.editT = setTimeout(()=>{ if (!PK.dragging) PK.editing = false; }, 700);
+}
+function pkEnd(){ clearTimeout(PK.editT); PK.editing = false; PK.dragging = false; }
+function pkUndo(){
+  pkEnd();
+  const snap = PK.hist.pop(); if (!snap) return;
+  PK.redo.push(pkSnap());
+  pkStep(snap);
+}
+function pkRedo(){
+  pkEnd();
+  const snap = PK.redo.pop(); if (!snap) return;
+  PK.hist.push(pkSnap());
+  pkStep(snap);
+}
+// Restore a snapshot; with the bee on, it carries the knob from the old color to the restored one.
+function pkStep(snap){
+  beeCancel();
+  const from = settings.bee ? pkKnobPos() : null, oldHex = $id('pkKnob').style.background;
+  pkRestore(snap);
+  if (from) beeCarry(from, oldHex);
+}
+// The knob's center, in the picker's coordinates.
+function pkKnobPos(){
+  const pr = $id('pkPicker').getBoundingClientRect(), kr = $id('pkKnob').getBoundingClientRect();
+  return {x: kr.left + kr.width/2 - pr.left, y: kr.top + kr.height/2 - pr.top};
+}
+
+// ---- The bee: comes out from between Undo and Redo, flies to the knob, picks
+// it up, carries it to the restored color, drops it, and flies home. Anything
+// else that moves the knob (dragging, typing, another Undo) sends it home at once.
+const BEE_SVG = `<svg viewBox="0 0 40 32" aria-hidden="true">
+  <path d="M15 27.5l-1.5 3.5M20 28.5v3.5M25 27.5l1.5 3.5" stroke="#2a1f10" stroke-width="1.4" stroke-linecap="round"/>
+  <path d="M9 20 2.5 21 9 22z" fill="#2a1f10"/>
+  <ellipse cx="20" cy="20" rx="12" ry="8.5" fill="#f6c431" stroke="#2a1f10" stroke-width="1.4"/>
+  <path d="M15 12.4v15.2M21.5 11.6v16.8" stroke="#2a1f10" stroke-width="3.2"/>
+  <circle cx="32" cy="18.5" r="5.5" fill="#2a1f10"/><circle cx="34" cy="17" r="1.6" fill="#fff"/>
+  <path d="M33 13.5q2-5 5.5-5.5M30.5 13q-.5-5 2-7" stroke="#2a1f10" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+  <ellipse class="wing" cx="17" cy="7" rx="6.5" ry="8.5" fill="rgba(235,248,255,.8)" stroke="rgba(30,30,30,.55)" stroke-width="1"/>
+  <ellipse class="wing" cx="23.5" cy="8" rx="5.5" ry="7.5" fill="rgba(235,248,255,.7)" stroke="rgba(30,30,30,.5)" stroke-width="1"/>
+</svg>`;
+const BEE = {token:0, active:false};
+const easeInOut = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2;
+const qcurve = (a, b, e, arc)=>{   // a gentle arc from a to b
+  const c = {x:(a.x+b.x)/2, y:Math.min(a.y,b.y) - arc}, u = 1-e;
+  return {x:u*u*a.x + 2*u*e*c.x + e*e*b.x, y:u*u*a.y + 2*u*e*c.y + e*e*b.y};
+};
+function beeCancel(){
+  BEE.token++;
+  if (!BEE.active) return;
+  BEE.active = false;
+  document.querySelectorAll('.bee').forEach(b=>b.remove());
+  const k = $id('pkKnob'); if (k) k.classList.remove('lifted');
+}
+function beeBuzz(dur){
+  if (!Sound.on()) return;
+  for (const f of [178, 181.5])
+    AudioFX.voice({f, type:'sawtooth', vol:0.008, a:0.12, s:Math.max(0, dur-0.35), r:0.22, cut:950, q:3});
+}
+function beeCarry(from, oldHex){
+  const picker = $id('pkPicker'), knob = $id('pkKnob'), wheel = $id('pkWheel'), ub = $id('pkUndo'), rb = $id('pkRedo');
+  if (!picker || !knob) return;
+  const to = pkKnobPos(), newHex = knob.style.background;
+  const pr = picker.getBoundingClientRect(), wr = wheel.getBoundingClientRect(), ur = ub.getBoundingClientRect(), rr = rb.getBoundingClientRect();
+  const wb = {x: wr.left - pr.left, y: wr.top - pr.top};
+  const home = {x: (ur.right + rr.left)/2 - pr.left, y: (ur.top + ur.bottom)/2 - pr.top};
+  const HANG = 25;                                          // knob center hangs this far under the bee
+  const grabA = {x:from.x, y:from.y - HANG}, grabB = {x:to.x, y:to.y - HANG};
+  const hop = {x:home.x, y:home.y - 8};
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  const PACE = 1.35;                                         // higher = slower bee
+  const D = [300,                                                         // 1 come out
+             Math.min(950, 420 + Math.hypot(grabA.x-hop.x, grabA.y-hop.y)*2), // 2 fly to the knob
+             260,                                                         // 3 grab
+             dist < 3 ? 450 : Math.min(1200, 500 + dist*2.6),             // 4 carry
+             260,                                                         // 5 drop
+             650].map(d=>d*PACE);                                         // 6 fly home
+  const ends = D.map((d,i)=>D.slice(0,i+1).reduce((a,b)=>a+b,0));
+  const setKnob = p=>{ knob.style.left = (p.x - wb.x) + 'px'; knob.style.top = (p.y - wb.y) + 'px'; };
+  setKnob(from); knob.style.background = oldHex;           // the knob waits at the old color
+  const bee = document.createElement('div'); bee.className = 'bee'; bee.innerHTML = BEE_SVG; picker.appendChild(bee);
+  const token = ++BEE.token; BEE.active = true;
+  let last = home, dir = from.x < home.x ? -1 : 1, dropped = false;
+  const t0 = performance.now();
+  beeBuzz((ends[5] - D[0]) / 1000);
+  const land = ()=>{ if (dropped) return; dropped = true; knob.classList.remove('lifted'); knob.style.background = newHex; setKnob(to); buzz(8); Sound.pick(); };
+  const frame = now=>{
+    if (token !== BEE.token || !bee.isConnected) return;
+    const t = now - t0, ph = ends.findIndex(e=>t < e);
+    if (ph < 0){ land(); bee.remove(); BEE.active = false; pkRefresh(''); return; }
+    const e = (t - (ph ? ends[ph-1] : 0)) / D[ph];
+    let p, s = 1, lifted = false;
+    if (ph === 0){ p = {x:home.x, y:home.y - 8*easeOut(e)}; s = easeOut(e); }
+    else if (ph === 1) p = qcurve(hop, grabA, easeInOut(e), 36);
+    else if (ph === 2){ p = {x:grabA.x, y:grabA.y + Math.sin(e*Math.PI)*7}; lifted = e > .5; }
+    else if (ph === 3){ p = dist < 3 ? {x:grabA.x, y:grabA.y - Math.sin(e*Math.PI)*16} : qcurve(grabA, grabB, easeInOut(e), 28); lifted = true; }
+    else if (ph === 4){ p = {x:grabB.x, y:grabB.y + Math.sin(e*Math.PI)*7}; lifted = e < .5; if (!lifted) land(); }
+    else { p = qcurve(grabB, hop, easeInOut(e), 40); s = 1 - Math.max(0, (e - .75)/.25); }
+    if (lifted){ knob.classList.add('lifted'); setKnob({x:p.x, y:p.y + HANG}); }
+    const dx = p.x - last.x; last = p;
+    if (Math.abs(dx) > .4) dir = dx > 0 ? 1 : -1;
+    const tilt = Math.min(14, Math.abs(dx)*5), bob = Math.sin(now/85)*1.6;
+    bee.style.transform = `translate(${p.x - 20}px,${p.y - 16 + bob}px) scale(${Math.max(.01, s)}) scaleX(${dir}) rotate(${tilt}deg)`;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+function pkRestore(snap){
+  const changed = SIZES.filter(n=>snap.colors[n] !== settings.sizeColor[n]);
+  settings.sizeColor = snap.colors;
+  if (settings.sizeColors !== snap.on){
+    settings.sizeColors = snap.on;
+    const on = $id('pkOn'); if (on) on.checked = snap.on;
+    recolorHand();
+  }
+  rebuildColors(); tileCache.clear(); requestRender(); store(LS.settings, settings);
+  if (changed.length && !changed.includes(PK.n)) PK.n = changed[0];   // show the size that changed
+  $id('pkSizes').innerHTML = sizeChips();
+  pkButtons();
+  pkLoad(); Sound.pick();
+}
+
+// Apply the picker's state. `from` is the control the change came from, so
+// the field being typed in isn't rewritten under the player's thumb.
+function pkApply(from, exactHex){
+  pkBegin();
+  const hex = exactHex || rgbHex(hsvToRgb(PK.h, PK.s, PK.v));
+  setSizeColor(PK.n, hex);
+  pkRefresh(from);
+}
+
+function pkRefresh(from){
+  if (BEE.active) beeCancel();
+  const hex = settings.sizeColor[PK.n], rgb = hexRGB(hex);
+  if (from !== 'rgb'){ ['pkR','pkG','pkB'].forEach((id,i)=>{ const el = $id(id); el.value = rgb[i]; el.classList.remove('bad'); }); }
+  if (from !== 'hex'){ const el = $id('pkHex'); el.value = hex; el.classList.remove('bad'); }
+  if (from !== 'v') $id('pkV').value = Math.round(PK.v*100);
+  const knob = $id('pkKnob'), a = PK.h*Math.PI/180;
+  knob.style.left = (50 + 50*PK.s*Math.cos(a)) + '%';
+  knob.style.top  = (50 + 50*PK.s*Math.sin(a)) + '%';
+  knob.style.background = hex;
+  const sl = $id('pkV');
+  sl.style.setProperty('--track', `linear-gradient(90deg,#000,${rgbHex(hsvToRgb(PK.h, PK.s, 1))})`);
+  sl.style.setProperty('--thumb', hex);
+  pkWheel(); pkPreview();
+  const chip = document.querySelector(`.size[data-n="${PK.n}"] svg`);
+  if (chip) chip.querySelectorAll('rect').forEach(r=>r.setAttribute('fill', hex));
+}
+
+// Wheel: hue around the circle, saturation from the center out, darkened by brightness.
+function pkWheel(){
+  const cv = $id('pkCanvas'); if (!cv) return;
+  const css = cv.clientWidth || 232, px = Math.round(css*dpr), key = px+'';
+  if (cv.width !== px){ cv.width = px; cv.height = px; }
+  if (PK.baseKey !== key){   // full-brightness wheel, drawn once per size
+    const off = document.createElement('canvas'); off.width = off.height = px;
+    const oc = off.getContext('2d'), img = oc.createImageData(px, px), d = img.data, R = px/2;
+    for (let y=0; y<px; y++) for (let x=0; x<px; x++){
+      const dx = x+0.5-R, dy = y+0.5-R, dist = Math.hypot(dx,dy);
+      const alpha = Math.max(0, Math.min(1, R - dist)); if (!alpha) continue;
+      let h = Math.atan2(dy,dx)*180/Math.PI; if (h < 0) h += 360;
+      const [r,g,b] = hsvToRgb(h, Math.min(1, dist/R), 1), i = (y*px+x)*4;
+      d[i]=r; d[i+1]=g; d[i+2]=b; d[i+3]=Math.round(alpha*255);
+    }
+    oc.putImageData(img, 0, 0);
+    PK.base = off; PK.baseKey = key;
+  }
+  const c = cv.getContext('2d');
+  c.clearRect(0,0,px,px);
+  c.drawImage(PK.base, 0, 0);
+  c.globalCompositeOperation = 'source-atop';
+  c.fillStyle = `rgba(0,0,0,${1-PK.v})`; c.fillRect(0,0,px,px);
+  c.globalCompositeOperation = 'source-over';
+}
+
+// Preview: the selected size's piece, drawn with the theme's real tiles.
+function pkPreview(){
+  const cv = $id('pkPrev'); if (!cv) return;
+  const css = 56, px = Math.round(css*dpr);
+  if (cv.width !== px){ cv.width = px; cv.height = px; }
+  const c = cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0); c.clearRect(0,0,css,css);
+  const {cells, w, h} = sizeShape(PK.n);
+  const cell = Math.floor(css / (Math.max(w,h) + 0.5));
+  const ox = (css - w*cell)/2, oy = (css - h*cell)/2, full = cell*(1+GLOW*2);
+  const spr = tileSprite(settings.sizeColor[PK.n], cell);
+  for (const [x,y] of cells) c.drawImage(spr, ox + x*cell - cell*GLOW, oy + y*cell - cell*GLOW, full, full);
+}
+
+function pkBind(){
+  const wheel = $id('pkWheel');
+  const fromPoint = e=>{
+    const r = wheel.getBoundingClientRect(), R = r.width/2;
+    const dx = e.clientX - r.left - R, dy = e.clientY - r.top - R;
+    let h = Math.atan2(dy,dx)*180/Math.PI; if (h < 0) h += 360;
+    PK.h = h; PK.s = Math.min(1, Math.hypot(dx,dy)/R);
+    if (PK.v < 0.08) PK.v = 1;   // a black color can't show hue: brighten so dragging does something
+    pkApply('wheel');
+  };
+  wheel.addEventListener('pointerdown', e=>{ e.preventDefault(); wheel.focus({preventScroll:true}); wheel.setPointerCapture(e.pointerId);
+    pkEnd(); PK.dragging = true; fromPoint(e); });
+  wheel.addEventListener('pointermove', e=>{ if (wheel.hasPointerCapture(e.pointerId)) fromPoint(e); });
+  wheel.addEventListener('pointerup', ()=>{ pkEnd(); Sound.pick(); });
+  wheel.addEventListener('pointercancel', pkEnd);
+  wheel.addEventListener('keydown', e=>{
+    const step = e.shiftKey ? 15 : 4;
+    if (e.key==='ArrowLeft') PK.h = (PK.h - step + 360) % 360;
+    else if (e.key==='ArrowRight') PK.h = (PK.h + step) % 360;
+    else if (e.key==='ArrowUp') PK.s = Math.min(1, PK.s + step/100);
+    else if (e.key==='ArrowDown') PK.s = Math.max(0, PK.s - step/100);
+    else return;
+    e.preventDefault(); pkApply('wheel');
+  });
+  const sl = $id('pkV');
+  sl.addEventListener('pointerdown', ()=>{ pkEnd(); PK.dragging = true; });
+  sl.addEventListener('input', e=>{ PK.v = e.target.value/100; pkApply('v'); });
+  sl.addEventListener('change', pkEnd);   // released
+  sl.addEventListener('pointerup', pkEnd);
+  sl.addEventListener('pointercancel', pkEnd);
+  const rgbEls = ['pkR','pkG','pkB'].map($id);
+  rgbEls.forEach(el=>{
+    el.addEventListener('input', ()=>{
+      el.value = el.value.replace(/\D/g,'').slice(0,3);
+      const vals = rgbEls.map(x=>x.value === '' ? NaN : +x.value);
+      rgbEls.forEach((x,i)=>x.classList.toggle('bad', !(vals[i] <= 255)));
+      if (!vals.every(v=>v <= 255)) return;
+      const hsv = rgbToHsv(vals);
+      if (hsv.v) { if (hsv.s) PK.h = hsv.h; PK.s = hsv.s; }   // keep hue for grays, hue and saturation for black
+      PK.v = hsv.v;
+      pkApply('rgb', rgbHex(vals));
+    });
+    el.addEventListener('blur', ()=>{ pkEnd(); pkRefresh(''); });   // put back a half-typed value
+    el.addEventListener('focus', ()=>el.select());
+  });
+  const hexEl = $id('pkHex');
+  hexEl.addEventListener('input', ()=>{
+    let v = hexEl.value.trim().toLowerCase().replace(/[^#0-9a-f]/g,'');
+    if (!v.startsWith('#')) v = '#' + v.replace(/#/g,'');
+    hexEl.value = v;
+    const ok = /^#[0-9a-f]{6}$/.test(v);
+    hexEl.classList.toggle('bad', !ok && v.length >= 7);
+    if (!ok) return;
+    const hsv = rgbToHsv(hexRGB(v));
+    if (hsv.v) { if (hsv.s) PK.h = hsv.h; PK.s = hsv.s; }
+    PK.v = hsv.v;
+    pkApply('hex', v);
+  });
+  hexEl.addEventListener('blur', ()=>{ pkEnd(); pkRefresh(''); });
+  hexEl.addEventListener('focus', ()=>hexEl.select());
 }
 
 function askNew(){
@@ -1542,6 +2000,29 @@ card.addEventListener('click', e=>{
   else if (act==='stCopy'){ const q = ST.data.reqs[ST.data.reqs.length-1];
     if (q && navigator.clipboard) navigator.clipboard.writeText(ST.requestText(q)).then(()=>toast('Copied'), ()=>toast('Press and hold the text to copy it')); }
   else if (act==='theme'){ applyTheme(b.dataset.theme); store(LS.settings, settings); Sound.pick(); const st = card.scrollTop; showMenu(); card.scrollTop = st; }
+  else if (act==='colors'){ Sound.pick(); showColors(); }
+  else if (act==='colorsUndo') pkUndo();
+  else if (act==='colorsRedo') pkRedo();
+  else if (act==='beeToggle'){
+    settings.bee = !settings.bee; store(LS.settings, settings);
+    if (!settings.bee) beeCancel();
+    b.classList.toggle('off', !settings.bee); b.setAttribute('aria-pressed', settings.bee);
+    toast(settings.bee ? 'Bee helper on' : 'Bee helper off'); Sound.pick();
+  }
+  else if (act==='pickSize'){
+    pkEnd();
+    PK.n = +b.dataset.n; Sound.pick();
+    document.querySelectorAll('.size').forEach(x=>{ const on = +x.dataset.n === PK.n; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+    pkLoad();
+  }
+  else if (act==='colorsReset'){
+    pkEnd();
+    if (SIZES.some(n=>settings.sizeColor[n] !== DEFAULT_SIZE_COLORS[n])) pkPush();   // Undo can bring your colors back
+    settings.sizeColor = cleanSizeColors(DEFAULT_SIZE_COLORS); store(LS.settings, settings);
+    rebuildColors(); tileCache.clear(); requestRender();
+    $id('pkSizes').innerHTML = sizeChips(); pkLoad(); toast('Colors reset to defaults');
+  }
+  else if (act==='colorsDone'){ store(LS.settings, settings); Sound.pick(); showMenu(); }
 });
 card.addEventListener('change', e=>{
   const k = e.target.dataset && e.target.dataset.set; if (!k) return;
@@ -1549,6 +2030,7 @@ card.addEventListener('change', e=>{
   if (k==='haptics' && settings.haptics) buzz(10);
   if (k==='music'){ AudioFX.unlock(); if (settings.music) Music.start(); else Music.stop(); }
   if (k==='sound' && settings.sound){ AudioFX.unlock(); Sound.pick(); }
+  if (k==='sizeColors'){ recolorHand(); Sound.pick(); }
 });
 undoBtn.addEventListener('click', undo);
 document.getElementById('statsBtn').addEventListener('click', showStats);
