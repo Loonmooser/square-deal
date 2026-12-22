@@ -3,7 +3,7 @@
 // and keeps a copy; offline, it serves that copy.
 const CACHE = 'square-deal-v2';
 const SHELL = [
-  './', './index.html', './unlock.html', './manifest.webmanifest',
+  './', './index.html', './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 
